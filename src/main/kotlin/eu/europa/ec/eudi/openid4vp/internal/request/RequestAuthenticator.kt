@@ -221,23 +221,32 @@ internal class ClientAuthenticator(
     private fun JwsJson.General.matchExpectedClientPrefix(
         expectedPrefix: ClientIdPrefix,
     ): Triple<OriginalClientId, SupportedClientIdPrefix, SignedJWT> =
+        // Every signature is matched, so that a malformed client_id is rejected regardless of its position
         flatten()
-            .map { flattened ->
-                flattened.clientIdFromProtectedHeader()?.let { clientId ->
-                    val verifierId =
-                        VerifierId.parse(clientId).getOrElse {
-                            throw invalidPrefix("Invalid client_id: ${it.message}")
-                        }
-                    if (verifierId.prefix == expectedPrefix) {
-                        val supportedClientIdPrefix = openId4VPConfig.supportedClientIdPrefix(verifierId.prefix)
-                        ensureNotNull(supportedClientIdPrefix) { RequestValidationError.UnsupportedClientIdPrefix.asException() }
-                        Triple(verifierId.originalClientId, supportedClientIdPrefix, flattened.toSignedJwt())
-                    } else {
-                        null
-                    }
-                }
-            }.firstOrNull()
+            .mapNotNull { flattened -> flattened.matchClientPrefix(expectedPrefix) }
+            .firstOrNull()
             ?: throw NoMatchingClientPrefixInMultiSignedRequest.asException()
+
+    /**
+     * Matches a single signature of a multi-signed request against the [expectedPrefix].
+     *
+     * @return the client identification and the signed JWT of this signature, or `null` if the
+     * signature carries no `client_id` or its `client_id` uses a different prefix
+     */
+    private fun JwsJson.Flattened.matchClientPrefix(
+        expectedPrefix: ClientIdPrefix,
+    ): Triple<OriginalClientId, SupportedClientIdPrefix, SignedJWT>? {
+        val clientId = clientIdFromProtectedHeader() ?: return null
+        val verifierId =
+            VerifierId.parse(clientId).getOrElse {
+                throw invalidPrefix("Invalid client_id: ${it.message}")
+            }
+        if (verifierId.prefix != expectedPrefix) return null
+
+        val supportedClientIdPrefix = openId4VPConfig.supportedClientIdPrefix(verifierId.prefix)
+        ensureNotNull(supportedClientIdPrefix) { RequestValidationError.UnsupportedClientIdPrefix.asException() }
+        return Triple(verifierId.originalClientId, supportedClientIdPrefix, toSignedJwt())
+    }
 
     private fun JwsJson.Flattened.clientIdFromProtectedHeader(): String? {
         val protectedHeader = protected?.decodeAs<JsonObject>()
