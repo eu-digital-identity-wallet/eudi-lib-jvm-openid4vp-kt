@@ -561,6 +561,38 @@ class RequestAuthenticatorOverDCApiTest {
             }
 
         @Test
+        fun `if expected scheme is not in the first signature request client is properly authenticated`() =
+            runTest {
+                val didAlgAndKey = randomKey()
+                val request =
+                    UnvalidatedRequestObject(
+                        expectedOrigins = listOf("test_origin", "test_origin_alt"),
+                    ).multiSigned(
+                        listOf(verifierAttestationSigner(didAlgAndKey, cfg.clock), didSigner(didAlgAndKey)),
+                    )
+                val (authenticateClient, _) = clientAuthenticator.authenticateClientOverDCApi("test_origin", request)
+                assertIs<AuthenticatedClient.DecentralizedIdentifier>(authenticateClient)
+                assertEquals("did:example:123", authenticateClient.client.toString())
+            }
+
+        @Test
+        fun `if a signature after the expected one has an invalid client_id request fails`() =
+            runTest {
+                val didAlgAndKey = randomKey()
+                val (alg, key) = randomKey()
+                val invalidClientIdSigner = SchemeSigner(alg, key) { customParam("client_id", "origin:https://example.com") }
+                val request =
+                    UnvalidatedRequestObject(
+                        expectedOrigins = listOf("test_origin", "test_origin_alt"),
+                    ).multiSigned(
+                        listOf(didSigner(didAlgAndKey), invalidClientIdSigner),
+                    )
+                assertFailsWithError<RequestValidationError.InvalidClientIdPrefix> {
+                    clientAuthenticator.authenticateClientOverDCApi("test_origin", request)
+                }
+            }
+
+        @Test
         fun `if request expected scheme is not found in request fail`() =
             runTest {
                 val didAlgAndKey = randomKey()
