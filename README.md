@@ -8,7 +8,6 @@ the [EUDI Wallet Reference Implementation project description](https://github.co
 ## Table of contents
 
 * [Overview](#overview)
-* [Disclaimer](#disclaimer)
 * [How to use](#how-to-use)
     * [Openid4VP via http](#openid4vp-via-http-redirects)
       * [Resolve an authorization request URI](#resolve-an-authorization-request-uri)
