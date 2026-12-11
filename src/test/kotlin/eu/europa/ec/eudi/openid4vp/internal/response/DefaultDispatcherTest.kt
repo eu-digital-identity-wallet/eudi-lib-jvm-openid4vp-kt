@@ -506,7 +506,7 @@ class DefaultDispatcherTest {
                 listOf(
                     Triple(HttpStatusCode.BadGateway, proxyErrorPage, ContentType.Text.Html),
                     Triple(HttpStatusCode.BadRequest, "Bad Request", ContentType.Text.Plain),
-                    Triple(HttpStatusCode.BadRequest, """["not", "an", "object"]""", ContentType.Application.Json),
+                    Triple(HttpStatusCode.BadRequest, """{"redirect_uri": "https://verifier.example/cb"}""", ContentType.Text.Plain),
                 ).forEach { (status, body, contentType) ->
                     val outcome = dispatchNegativeConsensusAgainstVerifierReplying(status, body, contentType)
                     val rejected = assertIs<DispatchOutcome.VerifierResponse.Rejected>(outcome, "$status $contentType")
@@ -527,10 +527,35 @@ class DefaultDispatcherTest {
             }
 
         @Test
-        fun `verifier acceptance with a non JSON body fails`() =
+        fun `verifier acceptance with a non JSON body is reported as Accepted with null redirect_uri`() =
+            runTest {
+                val outcome = dispatchNegativeConsensusAgainstVerifierReplying(HttpStatusCode.OK, "OK", ContentType.Text.Plain)
+                val accepted = assertIs<DispatchOutcome.VerifierResponse.Accepted>(outcome)
+                assertNull(accepted.redirectURI)
+            }
+
+        @Test
+        fun `verifier acceptance with a JSON body whose Content-Type has parameters keeps the redirect_uri`() =
+            runTest {
+                val outcome =
+                    dispatchNegativeConsensusAgainstVerifierReplying(
+                        HttpStatusCode.OK,
+                        """{"redirect_uri": "https://verifier.example/cb"}""",
+                        ContentType.Application.Json.withCharset(Charsets.UTF_8),
+                    )
+                val accepted = assertIs<DispatchOutcome.VerifierResponse.Accepted>(outcome)
+                assertEquals(URI.create("https://verifier.example/cb"), accepted.redirectURI)
+            }
+
+        @Test
+        fun `verifier response with a JSON Content-Type but a body that is not a JSON object fails`() =
             runTest {
                 assertFailsWith<IllegalArgumentException> {
-                    dispatchNegativeConsensusAgainstVerifierReplying(HttpStatusCode.OK, "OK", ContentType.Text.Plain)
+                    dispatchNegativeConsensusAgainstVerifierReplying(
+                        HttpStatusCode.BadRequest,
+                        """["not", "an", "object"]""",
+                        ContentType.Application.Json,
+                    )
                 }
             }
 

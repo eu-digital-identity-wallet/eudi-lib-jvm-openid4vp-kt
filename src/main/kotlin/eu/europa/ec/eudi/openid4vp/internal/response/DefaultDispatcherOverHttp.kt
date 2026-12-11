@@ -103,8 +103,10 @@ internal class DefaultDispatcherOverHttp(
      * as defined by OpenID4VP. The Response URI MAY return the redirect_uri parameter in
      * response to successful Authorization Responses or for Error Responses.
      *
-     * OpenID4VP mandates a JSON object only for successful responses. An error response may carry any body
-     * (e.g. an HTML error page produced by a reverse proxy); when it is not a JSON object, it carries no `redirect_uri`.
+     * OpenID4VP doesn't define the shape of an error response; it only defines that a successful response
+     * carries a JSON object with Content-Type `application/json`. Therefore, the body is parsed only when its
+     * Content-Type is `application/json` (with any parameters, e.g. `charset`). Any other body
+     * (e.g. an HTML error page produced by a reverse proxy) carries no `redirect_uri`.
      */
     @Throws(IllegalArgumentException::class)
     private suspend fun HttpResponse.parseRedirectUri(): URI? {
@@ -112,9 +114,13 @@ internal class DefaultDispatcherOverHttp(
             runCatchingCancellable {
                 val body = bodyAsText()
                 when {
-                    body.isBlank() -> null
-                    status.isSuccess() -> jsonSupport.decodeFromString<JsonObject>(body)
-                    else -> runCatchingCancellable { jsonSupport.decodeFromString<JsonObject>(body) }.getOrNull()
+                    contentType()?.match(ContentType.Application.Json) == true && body.isNotBlank() -> {
+                        jsonSupport.decodeFromString<JsonObject>(body)
+                    }
+
+                    else -> {
+                        null
+                    }
                 }
             }.getOrElse { ex ->
                 val exceptionToRaise =
