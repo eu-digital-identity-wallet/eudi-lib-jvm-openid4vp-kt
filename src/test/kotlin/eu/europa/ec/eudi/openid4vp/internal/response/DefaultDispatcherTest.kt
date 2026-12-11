@@ -477,6 +477,88 @@ class DefaultDispatcherTest {
                 assertNull(rejected.redirectURI)
             }
 
+        private suspend fun dispatchNegativeConsensusAgainstVerifierReplying(
+            status: HttpStatusCode,
+            body: String,
+            contentType: ContentType,
+        ): DispatchOutcome {
+            val verifierRequest =
+                Verifier.createOpenId4VPRequest(
+                    Verifier.metaDataRequestingEncryptedResponse,
+                    ResponseMode.DirectPostJwt("https://respond.here".asHttpsURL().getOrThrow()),
+                )
+            val mockEngine =
+                MockEngine {
+                    respond(body, status, headers { append(HttpHeaders.ContentType, contentType.toString()) })
+                }
+            val httpClient = createHttpClient(mockEngine).config { install(ContentNegotiation) { json() } }
+            return DefaultDispatcherOverHttp(httpClient).dispatch(
+                verifierRequest,
+                Consensus.NegativeConsensus,
+                EncryptionParameters.DiffieHellman(Base64URL.encode("dummy_apu")),
+            )
+        }
+
+        @Test
+        fun `verifier rejection with a non JSON body is reported as Rejected with null redirect_uri`() =
+            runTest {
+                val proxyErrorPage = "<html><head><title>502 Bad Gateway</title></head><body><h1>502 Bad Gateway</h1></body></html>"
+                listOf(
+                    Triple(HttpStatusCode.BadGateway, proxyErrorPage, ContentType.Text.Html),
+                    Triple(HttpStatusCode.BadRequest, "Bad Request", ContentType.Text.Plain),
+                    Triple(HttpStatusCode.BadRequest, """{"redirect_uri": "https://verifier.example/cb"}""", ContentType.Text.Plain),
+                ).forEach { (status, body, contentType) ->
+                    val outcome = dispatchNegativeConsensusAgainstVerifierReplying(status, body, contentType)
+                    val rejected = assertIs<DispatchOutcome.VerifierResponse.Rejected>(outcome, "$status $contentType")
+                    assertNull(rejected.redirectURI)
+                }
+            }
+
+        @Test
+        fun `verifier rejection with a JSON body carrying an invalid redirect_uri fails`() =
+            runTest {
+                assertFailsWith<IllegalArgumentException> {
+                    dispatchNegativeConsensusAgainstVerifierReplying(
+                        HttpStatusCode.BadRequest,
+                        """{"redirect_uri": 42}""",
+                        ContentType.Application.Json,
+                    )
+                }
+            }
+
+        @Test
+        fun `verifier acceptance with a non JSON body is reported as Accepted with null redirect_uri`() =
+            runTest {
+                val outcome = dispatchNegativeConsensusAgainstVerifierReplying(HttpStatusCode.OK, "OK", ContentType.Text.Plain)
+                val accepted = assertIs<DispatchOutcome.VerifierResponse.Accepted>(outcome)
+                assertNull(accepted.redirectURI)
+            }
+
+        @Test
+        fun `verifier acceptance with a JSON body whose Content-Type has parameters keeps the redirect_uri`() =
+            runTest {
+                val outcome =
+                    dispatchNegativeConsensusAgainstVerifierReplying(
+                        HttpStatusCode.OK,
+                        """{"redirect_uri": "https://verifier.example/cb"}""",
+                        ContentType.Application.Json.withCharset(Charsets.UTF_8),
+                    )
+                val accepted = assertIs<DispatchOutcome.VerifierResponse.Accepted>(outcome)
+                assertEquals(URI.create("https://verifier.example/cb"), accepted.redirectURI)
+            }
+
+        @Test
+        fun `verifier response with a JSON Content-Type but a body that is not a JSON object fails`() =
+            runTest {
+                assertFailsWith<IllegalArgumentException> {
+                    dispatchNegativeConsensusAgainstVerifierReplying(
+                        HttpStatusCode.BadRequest,
+                        """["not", "an", "object"]""",
+                        ContentType.Application.Json,
+                    )
+                }
+            }
+
         @Test
         fun `unencrypted errors are sent when using direct_post_jwt`() =
             runTest {
