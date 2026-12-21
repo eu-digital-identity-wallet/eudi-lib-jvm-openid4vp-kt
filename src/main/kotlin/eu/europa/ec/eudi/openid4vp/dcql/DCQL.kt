@@ -494,19 +494,27 @@ data class ClaimsQuery(
             }
         }
 
+        /**
+         * Ensures that this is a non-empty array of strings, integers or booleans,
+         * as required for `values` by OpenID4VP 1.0, Section 6.3.
+         */
         fun JsonArray.ensureContainsOnlyPrimitives() {
-            val nonPrimitiveElements =
+            require(isNotEmpty()) { "${OpenId4VPSpec.DCQL_VALUES} cannot be empty" }
+            val invalidElements =
                 mapIndexedNotNull { index, jsonElement ->
-                    if (jsonElement !is JsonPrimitive || jsonElement == JsonNull) {
-                        index
-                    } else {
-                        null
-                    }
+                    if (jsonElement.isStringIntegerOrBoolean()) null else index
                 }
-            require(nonPrimitiveElements.isEmpty()) {
-                "${OpenId4VPSpec.DCQL_VALUES} should contain only primitive, non-null, elements. Violations at $nonPrimitiveElements"
+            require(invalidElements.isEmpty()) {
+                "${OpenId4VPSpec.DCQL_VALUES} should contain only strings, integers or booleans. Violations at $invalidElements"
             }
         }
+
+        private fun JsonElement.isStringIntegerOrBoolean(): Boolean =
+            when {
+                this !is JsonPrimitive || this == JsonNull -> false
+                isString || booleanOrNull != null -> true
+                else -> content.toBigDecimalOrNull()?.let { it.signum() == 0 || it.stripTrailingZeros().scale() <= 0 } ?: false
+            }
     }
 }
 
