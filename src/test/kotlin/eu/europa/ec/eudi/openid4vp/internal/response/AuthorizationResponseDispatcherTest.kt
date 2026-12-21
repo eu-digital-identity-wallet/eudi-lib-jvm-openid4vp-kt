@@ -230,7 +230,7 @@ class AuthorizationResponseDispatcherTest {
                                             call.request.headers["Content-Type"],
                                         )
                                         assertEquals(state, stateParam)
-                                        assertEquals(AuthorizationRequestErrorCode.INVALID_CLIENT.code, errorTxt)
+                                        assertEquals(AuthorizationRequestErrorCode.INVALID_REQUEST.code, errorTxt)
 
                                         call.respond(buildJsonObject { put("redirect_uri", "https://foo") })
                                     }
