@@ -861,6 +861,37 @@ class UnvalidatedRequestResolverTest {
                 test(genState())
                 test()
             }
+
+        @Test
+        fun `resolution fails with InvalidDigitalCredentialsQuery when DCQL query violates the specification`() =
+            runTest {
+                val credentialQuery =
+                    """{"id":"my_credential","format":"dc+sd-jwt","meta":{"vct_values":["https://credentials.example.com/identity_credential"]}}"""
+                val invalidDcqlQueries =
+                    listOf(
+                        // same credential query id used twice
+                        """{"credentials":[$credentialQuery,$credentialQuery]}""",
+                        // empty credentials
+                        """{"credentials":[]}""",
+                        // credential query id with invalid characters
+                        """{"credentials":[${credentialQuery.replace("my_credential", "my credential")}]}""",
+                    )
+
+                invalidDcqlQueries.forEach { invalidDcqlQuery ->
+                    val authRequest =
+                        "https://client.example.org/universal-link?" +
+                            "response_type=vp_token" +
+                            "&response_mode=direct_post" +
+                            "&client_id=redirect_uri%3Ahttps%3A%2F%2Fclient.example.org%2Fcb" +
+                            "&response_uri=https%3A%2F%2Fclient.example.org%2Fcb" +
+                            "&nonce=n-0S6_WzA2Mj" +
+                            "&dcql_query=${URLEncoder.encode(invalidDcqlQuery, "UTF-8")}"
+
+                    val resolution = resolver().resolveRequestUri(authRequest)
+                    resolution.assertIsInvalid<RequestValidationError.InvalidDigitalCredentialsQuery>()
+                    assertNotNull((resolution as Resolution.Invalid).dispatchDetails)
+                }
+            }
     }
 
     @DisplayName("when authorization request comes through DC API channel")

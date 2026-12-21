@@ -23,7 +23,6 @@ import eu.europa.ec.eudi.openid4vp.dcql.DCQL
 import eu.europa.ec.eudi.openid4vp.internal.ensure
 import eu.europa.ec.eudi.openid4vp.internal.ensureNotNull
 import eu.europa.ec.eudi.openid4vp.internal.jsonSupport
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.decodeFromJsonElement
 import java.net.URI
 import java.net.URL
@@ -132,7 +131,9 @@ internal class RequestObjectValidator(
             try {
                 checkNotNull(unvalidated.dcqlQuery)
                 jsonSupport.decodeFromJsonElement<DCQL>(unvalidated.dcqlQuery)
-            } catch (t: SerializationException) {
+            } catch (t: IllegalArgumentException) {
+                // SerializationException is an IllegalArgumentException. The DCQL model also raises
+                // IllegalArgumentException when the query breaks a rule of the specification (e.g. duplicate ids)
                 throw InvalidDigitalCredentialsQuery(t).asException()
             }
 
