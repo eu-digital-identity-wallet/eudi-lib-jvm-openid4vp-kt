@@ -491,10 +491,10 @@ class ClientAuthenticatorOverHTTPTest {
 
                 val request = requestObject.signedWithAttestation(alg, key, verifierAttestation)
                 val error =
-                    assertFailsWithError<RequestValidationError.InvalidJarJwt> {
+                    assertFailsWithError<RequestValidationError.UntrustedVerifier> {
                         clientAuthenticator.authenticateClientOverHttp(request)
                     }
-                assertTrue { "Not trusted" in error.cause }
+                assertIs<JOSEException>(error.cause)
             }
     }
 }

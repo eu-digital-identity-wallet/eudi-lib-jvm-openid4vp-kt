@@ -363,9 +363,9 @@ internal class ClientAuthenticator(
         ensure(pubCertChain.isNotEmpty()) { invalidJarJwt("Invalid x5c") }
         val isTrusted =
             runCatchingCancellable { trust.isTrusted(pubCertChain) }.getOrElse { ex ->
-                throw invalidJarJwt("Untrusted x5c. $ex")
+                throw untrustedVerifier(ex)
             }
-        ensure(isTrusted) { invalidJarJwt("Untrusted x5c") }
+        ensure(isTrusted) { untrustedVerifier(null) }
         return pubCertChain
     }
 }
@@ -423,8 +423,8 @@ private fun verifierAttestation(
             parsedJwt.apply {
                 val isTrusted =
                     runCatchingCancellable { verify(trust) }
-                        .getOrElse { throw invalidVerifierAttestationJwt("Not trusted. $it") }
-                ensure(isTrusted) { invalidVerifierAttestationJwt("Not trusted") }
+                        .getOrElse { throw untrustedVerifier(it) }
+                ensure(isTrusted) { untrustedVerifier(null) }
             }
         }
 
@@ -521,6 +521,9 @@ private val gson: Gson = Gson()
 private fun invalidPrefix(cause: String): AuthorizationRequestException = RequestValidationError.InvalidClientIdPrefix(cause).asException()
 
 private fun invalidJarJwt(cause: String): AuthorizationRequestException = RequestValidationError.InvalidJarJwt(cause).asException()
+
+private fun untrustedVerifier(cause: Throwable?): AuthorizationRequestException =
+    RequestValidationError.UntrustedVerifier(cause).asException()
 
 internal fun SignedJWT.requestObject(): UnvalidatedRequestObject =
     jsonSupport.decodeFromString(JSONObjectUtils.toJSONString(jwtClaimsSet.toJSONObject()))
