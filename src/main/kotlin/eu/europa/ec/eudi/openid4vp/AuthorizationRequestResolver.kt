@@ -380,6 +380,18 @@ sealed interface RequestValidationError : AuthorizationRequestError {
         val cause: String,
     ) : AuthorizationRequestError
 
+    /**
+     * The verifier is not trusted:
+     * either the certificate chain in the `x5c` JOSE Header was rejected by the configured
+     * [X509CertificateTrust], or the Verifier Attestation was signed by an untrusted issuer.
+     *
+     * @param cause the exception thrown by the trust check, or `null` when the trust check
+     *              simply returned `false`
+     */
+    data class UntrustedVerifier(
+        val cause: Throwable?,
+    ) : RequestValidationError
+
     data object InvalidUseOfBothRequestAndRequestUri : RequestValidationError {
         @Suppress("unused")
         private fun readResolve(): Any = InvalidUseOfBothRequestAndRequestUri

@@ -149,7 +149,9 @@ internal enum class AuthorizationRequestErrorCode(
 
                 is UnableToFetchRequestObject -> INVALID_REQUEST_URI
 
-                is InvalidJarJwt -> INVALID_REQUEST_OBJECT
+                is InvalidJarJwt,
+                is UntrustedVerifier,
+                -> INVALID_REQUEST_OBJECT
 
                 is DIDResolutionFailed,
                 -> PROCESSING_FAILURE
