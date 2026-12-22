@@ -67,7 +67,7 @@ val consensus =  Consensus.PositiveConsensus(verifiablePresentations)
 
 // null for response_mode direct_post, query, fragment;
 // EncryptionParameters.DiffieHellman(apu) for the .jwt modes (ECDH-ES), also for a negative consensus
-val encryptionParameters: EncryptionParameters?
+val encryptionParameters: EncryptionParameters? = TODO()
 val dispatchOutcome = openId4Vp.dispatch(requestObject, consensus, encryptionParameters)
 ```
 ### Example
