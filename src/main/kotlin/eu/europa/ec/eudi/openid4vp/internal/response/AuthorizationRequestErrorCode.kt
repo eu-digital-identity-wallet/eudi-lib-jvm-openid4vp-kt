@@ -106,6 +106,8 @@ internal enum class AuthorizationRequestErrorCode(
                 is UnknownScope -> INVALID_SCOPE
 
                 is InvalidClientIdPrefix,
+                InvalidClientId,
+                UnsupportedClientIdPrefix,
                 InvalidRedirectUri,
                 InvalidResponseUri,
                 MissingClientId,
@@ -142,8 +144,6 @@ internal enum class AuthorizationRequestErrorCode(
                 is DcApiExchangeProtocolNotMatchesReceivedRequest,
                 is AuthorizationPolicyValidationError,
                 -> INVALID_REQUEST
-
-                InvalidClientId, UnsupportedClientIdPrefix -> INVALID_CLIENT
 
                 is InvalidRequestUriMethod -> INVALID_REQUEST_URI_METHOD
 
