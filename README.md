@@ -95,7 +95,7 @@ val httpClient = HttpClient {
 val openId4VpOverRedirects = OpenId4Vp.overRedirects(walletConfig, httpClient)
 
 // To handle requests coming through the DC-API channel
-val openId4VpOverDcApi = OpenId4Vp.overDcApi(walletConfig, httpClient)
+val openId4VpOverDcApi = OpenId4Vp.overDcApi(walletConfig)
 ```
 
 ### Openid4VP via http (redirects)
@@ -163,7 +163,10 @@ val requestObject // calculated in previous step
 val verifiablePresentations: VerifiablePresentations // provided by wallet
 val consensus =  Consensus.PositiveConsensus(verifiablePresentations)
 
-val dispatchOutcome = openId4VpOverRedirects.dispatch(requestObject, consensus)
+// null for response_mode direct_post, query, fragment;
+// EncryptionParameters.DiffieHellman(apu) for the .jwt modes (ECDH-ES), also for a negative consensus
+val encryptionParameters: EncryptionParameters? = TODO()
+val dispatchOutcome = openId4VpOverRedirects.dispatch(requestObject, consensus, encryptionParameters)
 ```
 
 #### Dispatch authorization error response to verifier / RP
@@ -202,7 +205,7 @@ val authorizationRequestUri : String // obtained via a deep link or scanning a Q
 
 val resolution = openId4VpOverRedirects.resolveRequestUri(authorizationRequestUri)
 if (resolution is Resolution.Invalid) {
-  val (error, errorDispatchDetails) = resolution.error
+  val (error, errorDispatchDetails) = resolution
   errorDispatchDetails?.let {
     val encryptionParameters: EncryptionParameters = TODO()
     val dispatchOutcome = openId4VpOverRedirects.dispatchError(error, it, encryptionParameters)
@@ -285,7 +288,7 @@ val protocol: String // extracted from the request as it was passed to wallet fr
 val origin: String // extracted from the request as it was passed to wallet from the system intent
 val requestData: JsonObject // extracted from the request as it was passed to wallet from the system intent
 
-val openId4VpOverDcApi = OpenId4Vp.overDcApi(walletConfig, httpClient)
+val openId4VpOverDcApi = OpenId4Vp.overDcApi(walletConfig)
 
 val resolution = openId4VpOverDcApi.resolveRequestObject(protocol, origin, requestData)
 val requestObject = when (resolution) {
@@ -313,7 +316,7 @@ Instead, it merely assembles the response and passes it to the caller that is re
 an active DC-API channel. 
 
 ```kotlin
-val openId4VpOverDcApi = OpenId4Vp.overDcApi(walletConfig, httpClient)
+val openId4VpOverDcApi = OpenId4Vp.overDcApi(walletConfig)
 
 val requestObject // calculated in previous step
 val verifiablePresentations: VerifiablePresentations // provided by wallet
@@ -342,14 +345,14 @@ as defined in 472-2 V1.2.1 and CIR 2026/1731 Annex II.
 To configure library to expect a registration certificate a [RegistrationCertificatePolicy](src/main/kotlin/eu/europa/ec/eudi/openid4vp/Config.kt) must be provided in `OpenId4VPConfig`. If such 
 a policy is provided, and during the request object resolution step, the library will:
 - Extract the registration certificate from the authorization request.
-- Evaluate that the provided registration certificate complies with the policy provided (calling `OpenId4VPConfig.registrationCertificatePolicy.apply()`)
+- Evaluate that the provided registration certificate complies with the policy provided (calling `OpenId4VPConfig.registrationCertificatePolicy.invoke()`)
 - Include policy violation warnings, if any, in the final `Resolution.Success`  
 - Fail the authorization request resolution step if policy is violated
 
 ```kotlin
-val policy = RegistrationCertificatePolicy(    
-    apply = { accessCertificate: X509Certificate, regCertContent: String, query: DCQL -> ... }, 
-)
+val policy = RegistrationCertificatePolicy { accessCertificate, registrationCertificate, dcql ->
+    // returns RegistrationCertificatePolicy.Authorization (Granted or NotGranted)
+}
 
 val openId4VPConfig = OpenId4VPConfig(
     ....

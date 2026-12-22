@@ -52,7 +52,7 @@ Depending on the `response_mode` that the verifier included in his authorization
 * either a direct post (when `response_mode` is `direct_post` or `direct_post.jwt`), or
 * by forming an appropriate `redirect_uri` (when response mode is `fragment`, `fragment.jwt`, `query` or `query.jwt`)
 
-The library tackles this dispatching via [Dispatcher](src/main/kotlin/eu/europa/ec/eudi/openid4vp/ResponseDispatcher.kt)
+The library tackles this dispatching via [Dispatcher](src/main/kotlin/eu/europa/ec/eudi/openid4vp/ResponseDispatching.kt)
 
 Please note that in case of `response_mode` `direct_post` or `direct_post.jwt` the library actually performs the
 actual HTTP call against the verifier's receiving end-point.
@@ -64,7 +64,11 @@ It is the caller's responsibility to redirect the user to this URI.
 val requestObject // calculated in previous step
 val verifiablePresentations: VerifiablePresentations // provided by wallet
 val consensus =  Consensus.PositiveConsensus(verifiablePresentations)
-val dispatchOutcome = openId4Vp.dispatch(requestObject, consensus)
+
+// null for response_mode direct_post, query, fragment;
+// EncryptionParameters.DiffieHellman(apu) for the .jwt modes (ECDH-ES), also for a negative consensus
+val encryptionParameters: EncryptionParameters? = TODO()
+val dispatchOutcome = openId4Vp.dispatch(requestObject, consensus, encryptionParameters)
 ```
 ### Example
 
