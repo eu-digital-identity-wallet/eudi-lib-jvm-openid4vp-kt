@@ -15,6 +15,7 @@
  */
 package eu.europa.ec.eudi.openid4vp.dcql
 
+import eu.europa.ec.eudi.openid4vp.internal.jsonSupport
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -96,5 +97,30 @@ class DCQLRulesTest {
                 )
             }
         assertEquals("Each claim must have an id when claim_sets is present", exception.message)
+    }
+
+    @Test
+    fun claimsQueryValuesMustBeANonEmptyArrayOfStringsIntegersOrBooleans() {
+        val illegalValues =
+            listOf(
+                "[]",
+                "[1.5]",
+                "[\"a\", 2.25]",
+                "[null]",
+                "[{\"a\": 1}]",
+                "[[1]]",
+            )
+        illegalValues.forEach { values ->
+            assertFailsWith<IllegalArgumentException>("Accepted as values $values") {
+                jsonSupport.decodeFromString<ClaimsQuery>("""{"path": ["a"], "values": $values}""")
+            }
+        }
+    }
+
+    @Test
+    fun claimsQueryValuesAcceptStringsIntegersAndBooleans() {
+        val claimsQuery =
+            jsonSupport.decodeFromString<ClaimsQuery>("""{"path": ["a"], "values": ["DE", 18, -1, 1.0, true, false]}""")
+        assertEquals(6, claimsQuery.values?.size)
     }
 }
